@@ -73,8 +73,7 @@ fun <T> findCycleSize(items: List<T>): Int? {
     return null
 }
 
-@OptIn(ExperimentalTypeInference::class)
-fun <T, R> Sequence<T>.transform(@BuilderInference block: suspend SequenceScope<R>.(T) -> Unit): Sequence<R> {
+fun <T, R> Sequence<T>.transform(block: suspend SequenceScope<R>.(T) -> Unit): Sequence<R> {
     val upstream = this
     return sequence {
         for (item in upstream) {
