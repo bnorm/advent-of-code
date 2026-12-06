@@ -22,6 +22,10 @@ inline fun <reified T> MutableGrid(xSpan: Int, ySpan: Int, factory: (x: Int, y: 
 
 inline fun <reified T> Grid(rows: List<List<T>>): Grid<T> = MutableGrid(rows).toImmutable()
 
+inline fun <reified T> Grid(xSpan: Int, ySpan: Int, factory: (x: Int, y: Int) -> T): Grid<T> {
+    return MutableGrid(xSpan, ySpan, factory).toImmutable()
+}
+
 inline fun <reified T> MutableGrid(rows: List<List<T>>): MutableGrid<T> =
     MutableGrid(Array(rows.size) { rows[it].toTypedArray() })
 
