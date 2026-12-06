@@ -2,4 +2,5 @@ suspend fun main() {
     aoc.year2026.day01.main()
     aoc.year2026.day02.main()
     aoc.year2026.day03.main()
+    aoc.year2026.day04.main()
 }
