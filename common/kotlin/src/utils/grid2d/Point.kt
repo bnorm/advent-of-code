@@ -8,7 +8,8 @@ import kotlin.math.sqrt
 data class Point(val x: Int, val y: Int) {
     operator fun plus(other: Point): Point = Point(x + other.x, y + other.y)
     operator fun minus(other: Point): Point = Point(x - other.x, y - other.y)
-    operator fun times(other: Int): Point = Point(x * other, y * other)
+    operator fun times(n: Int): Point = Point(x * n, y * n)
+    operator fun div(n: Int): Point = Point(x / n, y / n)
 
     fun move(xDelta: Int = 0, yDelta: Int = 0): Point = Point(x + xDelta, y + yDelta)
 
