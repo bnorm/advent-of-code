@@ -16,6 +16,8 @@ data class Point(val x: Int, val y: Int) {
     override fun toString(): String = "($x, $y)"
 
     companion object {
+        val ZERO = Point(0, 0)
+
         // Directly adjacent points, not including diagonally.
         val ADJACENT = listOf(
             Point(1, 0), // Right
@@ -98,7 +100,7 @@ fun <T> Grid<T>.findAll(predicate: (T) -> Boolean): Sequence<Point> = sequence {
     }
 }
 
-/** Returns all [adjacent][Point.ADJACENT] points ]to the specified point. */
+/** Returns all [adjacent][Point.ADJACENT] points to the specified point. */
 fun <T> Grid<T>.adjacent(point: Point): Sequence<Point> = sequence {
     // Manually yield each adjacent point to avoid extra instance instantiation.
 
