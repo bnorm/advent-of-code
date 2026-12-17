@@ -8,6 +8,15 @@ enum class Direction {
     ;
 }
 
+fun Direction.opposite(): Direction {
+    return when (this) {
+        Direction.North -> Direction.South
+        Direction.East -> Direction.West
+        Direction.South -> Direction.North
+        Direction.West -> Direction.East
+    }
+}
+
 fun Direction.turnRight(): Direction {
     return when (this) {
         Direction.North -> Direction.East
