@@ -13,7 +13,7 @@ class Matrix<T>(
     val columns: IntRange = values[0].indices
 
     fun contains(r: Int, c: Int): Boolean = r in rows && c in columns
-    private fun checkBounds(r: Int, c: Int): Unit = require(contains(r, c)) { "($r, $c) !in ($columns, $rows)" }
+    private fun checkBounds(r: Int, c: Int): Unit = require(contains(r, c)) { "($r, $c) !in ($rows, $columns)" }
 
     operator fun get(r: Int, c: Int): T {
         checkBounds(r, c)

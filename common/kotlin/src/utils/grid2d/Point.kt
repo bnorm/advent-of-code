@@ -6,6 +6,8 @@ import kotlin.math.abs
 import kotlin.math.sqrt
 
 data class Point(val x: Int, val y: Int) {
+    operator fun unaryPlus(): Point = this
+    operator fun unaryMinus(): Point = Point(-x, -y)
     operator fun plus(other: Point): Point = Point(x + other.x, y + other.y)
     operator fun minus(other: Point): Point = Point(x - other.x, y - other.y)
     operator fun times(n: Int): Point = Point(x * n, y * n)

@@ -3,6 +3,7 @@
 package aoc.year2026.day07
 
 import aoc.run
+import utils.gcd
 import utils.grid2d.Point
 
 const val SAMPLE1 = """
@@ -24,194 +25,210 @@ suspend fun main() = run(
 )
 
 private fun part1(input: String): String {
-    val inputs = input.trim().lines().map { parse(it) }.associateBy { it.name }
+    val inputs = input.trim().lines()
+        .map { parse(it) }
+        .associateBy { it.name }
 
     val memory = mutableMapOf<String, Point>()
     fun String.location(): Point = memory.getOrPut(this) {
-        when (val input = inputs[this]) {
-            is Input.Location -> Point(input.x, input.y)
-            is Input.Relative -> input.other.location() + Point(input.x, input.y)
-            is Input.Between -> (input.start.location() + input.end.location()) / 2
+        when (val formula = inputs[this]?.formula) {
+            is Formula.Location -> formula.point
+            is Formula.Relative -> formula.other.location() + formula.delta
+            is Formula.Between -> (formula.start.location() + formula.end.location()) / 2
             else -> error("!")
         }
     }
 
-    return "SHOVEL".location().let { "${it.x},${it.y}" }
+    return "SHOVEL".location().let { (val x, val y) -> "$x,$y" }
 }
 
 private fun part2(input: String): String {
-    val expandedLines = input.trim().lines()
+    val inputs = input.trim().lines()
         .map { parse(it) }
-        .flatMap { it.expand() }
-        .groupBy { it.name }
-        .toMutableMap()
+        .toSet()
 
-    if ("X" !in expandedLines) return "?"
+    val locations = inputs.flatMapTo(mutableSetOf()) {
+        buildList {
+            add(it.name)
+            when (it.formula) {
+                is Formula.Location -> {}
 
-    val duplicateSets = mutableMapOf<Any, MutableSet<String>>()
-    for ((name, start, middle) in expandedLines.values.flatten().filterIsInstance<Input.Projected>()) {
-        duplicateSets.getOrPut(start to middle) { mutableSetOf() }.add(name)
-    }
-    for ((name, x, y, other) in expandedLines.values.flatten().filterIsInstance<Input.Relative>()) {
-        duplicateSets.getOrPut(Triple(name, x, y)) { mutableSetOf() }.add(other)
-    }
-
-    val aliases = buildMap {
-        for ((_, value) in duplicateSets) {
-            for (name in value) {
-                getOrPut(name) { mutableSetOf() }.addAll(value)
-            }
-        }
-    }.mapValues { it.value.joinToString("") }
-
-    val inputs = buildList {
-        for (i in expandedLines.values.flatten()) {
-            val name = aliases[i.name] ?: i.name
-
-            when (i) {
-                is Input.Location -> {
-                    add(Input.Location(name, i.x, i.y))
+                is Formula.Between -> {
+                    add(it.formula.start)
+                    add(it.formula.end)
                 }
 
-                is Input.Relative -> {
-                    val alias = aliases[i.other] ?: i.other
-                    add(Input.Relative(name, i.x, i.y, alias))
-                }
-
-                is Input.Between -> {
-                    val start = aliases[i.start] ?: i.start
-                    val end = aliases[i.end] ?: i.end
-                    add(Input.Between(name, start, end))
-                }
-
-                is Input.Projected -> {
-                    val start = aliases[i.start] ?: i.start
-                    val middle = aliases[i.middle] ?: i.middle
-                    add(Input.Between(name, start, middle))
+                is Formula.Relative -> {
+                    add(it.formula.other)
                 }
             }
         }
     }
+        .toList()
+        .sortedBy { if (it == "X") -1 else 0 } // Put 'X' at column=0
 
-    val solved = mutableMapOf<String, Point>()
-    val queue = ArrayDeque(inputs)
-    println(queue.size)
-    while ("X" !in solved) {
-        val start = queue.size
-        repeat(start) {
-            val item = queue.removeFirst()
-            if (item.name in solved) return@repeat
+    if ("X" !in locations) return "?"
 
-            when (item) {
-                is Input.Location -> {
-                    solved[item.name] = Point(item.x, item.y)
-                    return@repeat
-                }
+    val indexByLocation = locations.mapIndexed { index, location -> location to index }.toMap()
 
-                is Input.Relative -> {
-                    val result = solved[item.other]
-                    if (result != null) {
-                        solved[item.name] = result + Point(item.x, item.y)
-                        return@repeat
-                    }
-                }
+    val m = Array(inputs.size) { IntArray(locations.size) { 0 } }
+    val bx = IntArray(inputs.size) { 0 }
+    val by = IntArray(inputs.size) { 0 }
 
-                is Input.Between -> {
-                    val start = solved[item.start]
-                    val end = solved[item.end]
-                    if (start != null && end != null) {
-                        solved[item.name] = (start + end) / 2
-                        return@repeat
-                    }
-                }
-
-                is Input.Projected -> {
-                    val start = solved[item.start]
-                    val middle = solved[item.middle]
-                    if (start != null && middle != null) {
-                        solved[item.name] = middle * 2 - start
-                        return@repeat
-                    }
-                }
+    for ([index, input] in inputs.withIndex()) {
+        val row = m[index]
+        when (val formula = input.formula) {
+            is Formula.Location -> {
+                row[indexByLocation[input.name]!!] = 1
+                bx[index] = formula.point.x
+                by[index] = formula.point.y
             }
 
-            queue.addLast(item)
-        }
-        if (start == queue.size) {
-            println(queue.size)
-            for (i in queue) {
-                println(i)
+            is Formula.Relative -> {
+                row[indexByLocation[input.name]!!] = 1
+                row[indexByLocation[formula.other]!!] = -1
+                bx[index] = formula.delta.x
+                by[index] = formula.delta.y
             }
-            error("!")
+
+            is Formula.Between -> {
+                row[indexByLocation[input.name]!!] = 2
+                row[indexByLocation[formula.start]!!] = -1
+                row[indexByLocation[formula.end]!!] = -1
+            }
         }
     }
 
-    return solved["X"]?.let { "${it.x},${it.y}" } ?: "!"
+    val mx = m.map { it.copyOf() }.toTypedArray()
+    solve(mx, bx)
+    val x = bx[0]
+
+    val my = m.map { it.copyOf() }.toTypedArray()
+    solve(my, by)
+    val y = by[0]
+
+    return "$x,$y"
 }
 
 private val LOCATION = """(?<name>[A-Z]+) is at (?<x>\d+),(?<y>\d+)""".toRegex()
 private val RELATIVE = """(?<name>[A-Z]+) is (?<x>[+-]\d+),(?<y>[+-]\d+) from (?<other>[A-Z]+)""".toRegex()
 private val BETWEEN = """(?<name>[A-Z]+) is between (?<start>[A-Z]+) and (?<end>[A-Z]+)""".toRegex()
 
-sealed interface Input {
-    val name: String
-
-    data class Location(
-        override val name: String,
-        val x: Int,
-        val y: Int,
-    ) : Input
-
-    data class Relative(
-        override val name: String,
-        val x: Int,
-        val y: Int,
-        val other: String,
-    ) : Input
-
-    data class Between(
-        override val name: String,
-        val start: String,
-        val end: String,
-    ) : Input
-
-    data class Projected(
-        override val name: String,
-        val start: String,
-        val middle: String,
-    ) : Input
-}
-
 fun parse(line: String): Input {
-    LOCATION.matchEntire(line)?.destructured?.let { (name, x, y) ->
-        return Input.Location(name, x.toInt(), y.toInt())
+    LOCATION.matchEntire(line)?.destructured?.let { [name, x, y] ->
+        return Input(name, Formula.Location(Point(x.toInt(), y.toInt())))
     }
-    RELATIVE.matchEntire(line)?.destructured?.let { (name, x, y, other) ->
-        return Input.Relative(name, x.toInt(), y.toInt(), other)
+    RELATIVE.matchEntire(line)?.destructured?.let { [name, x, y, other] ->
+        return Input(name, Formula.Relative(Point(x.toInt(), y.toInt()), other))
     }
-    BETWEEN.matchEntire(line)?.destructured?.let { (name, start, end) ->
-        return Input.Between(name, start, end)
+    BETWEEN.matchEntire(line)?.destructured?.let { [name, start, end] ->
+        return Input(name, Formula.Between(start, end))
     }
     error("!")
 }
 
-fun Input.expand(): List<Input> {
-    return when (this) {
-        is Input.Location -> listOf(
-            this
-        )
+data class Input(
+    val name: String,
+    val formula: Formula,
+)
 
-        is Input.Relative -> listOf(
-            this,
-            Input.Relative(other, -x, -y, name)
-        )
+sealed interface Formula {
+    data class Location(
+        val point: Point,
+    ) : Formula
 
-        is Input.Between -> listOf(
-            this,
-            Input.Projected(start, end, name),
-            Input.Projected(end, start, name)
-        )
+    data class Relative(
+        val delta: Point,
+        val other: String,
+    ) : Formula
 
-        else -> error("!")
+    data class Between(
+        val start: String,
+        val end: String,
+    ) : Formula
+}
+
+// Solve:  m x = b  for x
+private fun solve(m: Array<IntArray>, b: IntArray) {
+    val columns = m[0].size
+    val rows = m.size
+    require(rows == b.size)
+
+    // Calculate and divide by row GCD
+    fun normalize(r: Int, c: Int) {
+        var gcd = b[r]
+        for (c in 0..<columns) {
+            gcd = gcd(gcd, m[r][c])
+        }
+
+        if (gcd == 0) return
+
+        // Normalize sign to the diagonal value sign.
+        if (m[r][c] < 0 && gcd > 0) {
+            gcd = -gcd
+        }
+
+        if (gcd != 1) {
+            b[r] /= gcd
+            for (c in 0..<columns) {
+                m[r][c] /= gcd
+            }
+        }
+    }
+
+    // Check if a row swap is required because of a zero-value in current diagonal.
+    fun checkSwap(t: Int, c: Int): Boolean {
+        // No need to swap.
+        if (m[t][c] != 0) return true
+
+        // Swap rows with a later, non-zero, row.
+        for (r in t + 1..<rows) {
+            if (m[r][c] != 0) {
+                val bTmp = b[t]
+                b[t] = b[r]
+                b[r] = bTmp
+
+                val mTmp = m[t]
+                m[t] = m[r]
+                m[r] = mTmp
+
+                return true
+            }
+        }
+
+        // Couldn't swap with anything.
+        return false
+    }
+
+    // Subtract row 't' from row 'r' using GCD at column 'c'.
+    fun subtract(t: Int, r: Int, c: Int) {
+        val diag = m[t][c]
+        if (diag == 0) return
+
+        val gcd = gcd(diag, m[r][c])
+        val u = diag / gcd
+        val v = m[r][c] / gcd
+
+        b[r] = b[r] * u - b[t] * v
+        for (c in 0..<columns) {
+            m[r][c] = m[r][c] * u - m[t][c] * v
+        }
+    }
+
+    for (r in 0..<rows) normalize(r, r)
+
+    var t = 0
+    for (c in 0..<columns) {
+        if (t >= rows) break
+        if (!checkSwap(t, c)) {
+            continue
+        }
+        for (r in 0..<rows) {
+            if (r != t) {
+                subtract(t, r, c)
+                normalize(r, c)
+            }
+        }
+        t++
     }
 }
